@@ -16,7 +16,7 @@ from services.reporting import call, dashboard
 def test_connect_and_validate_schema():
     assert query("SELECT VERSION() AS version")[0]["version"].startswith("8.0.")
     counts = validate()
-    assert len(counts) == 13 and min(counts.values()) >= 25 and sum(counts.values()) >= 325
+    assert len(counts) == 15 and min(counts.values()) >= 25 and sum(counts.values()) >= 375
 
 def test_views_have_consistent_totals():
     summary = query("SELECT SUM(cultivations) AS total FROM Farmer_Cultivation_Summary")[0]
@@ -138,7 +138,7 @@ def test_sample_data_targets():
         "Farmer": 30, "Farm": 30, "Indigenous_Crop": 40, "Seed_Variety": 50,
         "Soil_Record": 100, "Cultivation_Record": 100, "Irrigation_Record": 100,
         "Organic_Fertilizer": 30, "Pest_Management": 60, "Harvest_Record": 100,
-        "Seed_Storage": 60, "Crop_Rotation": 50, "Traditional_Knowledge": 50,
+        "Seed_Bank": 6, "Seed_Quality_Test": 90, "Seed_Storage": 60, "Crop_Rotation": 50, "Traditional_Knowledge": 50,
     }
     for table, minimum in targets.items():
         assert query(f"SELECT COUNT(*) AS n FROM {table}")[0]["n"] >= minimum

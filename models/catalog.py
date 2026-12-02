@@ -20,7 +20,9 @@ MODULES = {
     "fertilizers": Module("Organic_Fertilizer", "Organic Fertilizers", ("name", "recipe_code", "category", "region", "synthetic"), ("category", "region"), True),
     "pests": Module("Pest_Management", "Pest Management", ("pest_name", "observation_code", "observed_on", "severity", "evidence_level")),
     "harvests": Module("Harvest_Record", "Harvest Records", ("harvest_code", "harvested_on", "net_yield", "yield_unit", "status"), ("yield_unit",)),
+    "seed-banks": Module("Seed_Bank", "Seed Banks", ("bank_code", "name", "district", "state_name", "operational_status"), ("state_name", "operational_status")),
     "storage": Module("Seed_Storage", "Seed Storage", ("batch_number", "storage_location", "current_quantity", "quantity_unit", "status"), ("status", "quantity_unit")),
+    "seed-quality": Module("Seed_Quality_Test", "Seed Quality Tests", ("report_code", "lab_name", "seed_storage_id", "sampled_on", "result"), ("result",)),
     "rotations": Module("Crop_Rotation", "Crop Rotation", ("plan_code", "start_date", "season", "objective", "status"), ("season",)),
     "knowledge": Module("Traditional_Knowledge", "Traditional Knowledge", ("practice_name", "entry_code", "category", "origin_region", "verification_status", "synthetic"), ("origin_region", "category"), True),
 }

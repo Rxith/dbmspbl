@@ -316,9 +316,39 @@ CREATE TABLE Harvest_Record (
  CONSTRAINT ck_harvest_quantities CHECK (net_yield >= 0 AND gross_yield >= net_yield)
 );
 
+CREATE TABLE Seed_Bank (
+ id INT AUTO_INCREMENT PRIMARY KEY,
+ bank_code VARCHAR(40) NOT NULL UNIQUE,
+ name VARCHAR(120) NOT NULL,
+ operator_name VARCHAR(120),
+ facility_type ENUM('community','research','government','farm','cooperative') NOT NULL,
+ opened_on DATE,
+ operational_status ENUM('active','inactive','planned') NOT NULL DEFAULT 'active',
+ address_line VARCHAR(180),
+ village VARCHAR(100),
+ district VARCHAR(100) NOT NULL,
+ state_name VARCHAR(100) NOT NULL,
+ postal_code VARCHAR(10),
+ latitude DECIMAL(8,5) CHECK (latitude BETWEEN -90 AND 90),
+ longitude DECIMAL(8,5) CHECK (longitude BETWEEN -180 AND 180),
+ contact_email VARCHAR(254),
+ contact_phone VARCHAR(30),
+ rated_capacity_kg DECIMAL(12,3) CHECK (rated_capacity_kg > 0),
+ storage_system VARCHAR(120),
+ target_temperature_c DECIMAL(5,2),
+ target_humidity_pct DECIMAL(5,2) CHECK (target_humidity_pct BETWEEN 0 AND 100),
+ backup_power BOOLEAN NOT NULL DEFAULT FALSE,
+ last_inspection_on DATE,
+ access_policy TEXT,
+ operating_hours VARCHAR(120),
+ emergency_plan TEXT,
+ CHECK (last_inspection_on >= opened_on)
+);
+
 CREATE TABLE Seed_Storage (
  id INT AUTO_INCREMENT PRIMARY KEY,
  seed_variety_id INT NOT NULL,
+ seed_bank_id INT,
  batch_number VARCHAR(40) NOT NULL UNIQUE,
  storage_location VARCHAR(120) NOT NULL,
  container VARCHAR(100),
@@ -343,9 +373,44 @@ CREATE TABLE Seed_Storage (
  last_condition_check_on DATE,
  quantity_history JSON NOT NULL DEFAULT (JSON_ARRAY()),
  FOREIGN KEY (seed_variety_id) REFERENCES Seed_Variety(id),
+ FOREIGN KEY (seed_bank_id) REFERENCES Seed_Bank(id),
  CONSTRAINT ck_stock_nonnegative CHECK (current_quantity >= 0),
  CHECK (expected_expiry_on >= stored_on AND germination_tested_on >= stored_on),
  CHECK (pest_inspected_on >= stored_on AND last_condition_check_on >= stored_on)
+);
+
+CREATE TABLE Seed_Quality_Test (
+ id INT AUTO_INCREMENT PRIMARY KEY,
+ seed_storage_id INT NOT NULL,
+ report_code VARCHAR(40) NOT NULL UNIQUE,
+ lab_name VARCHAR(120) NOT NULL,
+ sampled_on DATE NOT NULL,
+ received_on DATE,
+ test_started_on DATE,
+ test_completed_on DATE,
+ reported_on DATE,
+ sample_mass_g DECIMAL(9,3) CHECK (sample_mass_g > 0),
+ seeds_examined SMALLINT UNSIGNED CHECK (seeds_examined > 0),
+ normal_seedlings SMALLINT UNSIGNED,
+ abnormal_seedlings SMALLINT UNSIGNED,
+ hard_seeds SMALLINT UNSIGNED,
+ dead_seeds SMALLINT UNSIGNED,
+ purity_pct DECIMAL(5,2) CHECK (purity_pct BETWEEN 0 AND 100),
+ moisture_pct DECIMAL(5,2) CHECK (moisture_pct BETWEEN 0 AND 100),
+ germination_method VARCHAR(120),
+ substrate VARCHAR(100),
+ incubator_temperature_c DECIMAL(5,2),
+ incubation_days SMALLINT UNSIGNED,
+ sampling_method VARCHAR(120),
+ result ENUM('pending','pass','fail','inconclusive') NOT NULL DEFAULT 'pending',
+ recommendations TEXT,
+ synthetic BOOLEAN NOT NULL DEFAULT FALSE,
+ notes TEXT,
+ FOREIGN KEY (seed_storage_id) REFERENCES Seed_Storage(id),
+ CHECK (received_on >= sampled_on AND test_started_on >= sampled_on AND test_completed_on >= sampled_on AND reported_on >= sampled_on),
+ CHECK (test_started_on >= received_on AND test_completed_on >= test_started_on AND reported_on >= test_completed_on),
+ CHECK ((normal_seedlings IS NULL AND abnormal_seedlings IS NULL AND hard_seeds IS NULL AND dead_seeds IS NULL) OR seeds_examined IS NOT NULL),
+ CHECK (COALESCE(normal_seedlings,0) + COALESCE(abnormal_seedlings,0) + COALESCE(hard_seeds,0) + COALESCE(dead_seeds,0) <= seeds_examined)
 );
 
 CREATE TABLE Crop_Rotation (

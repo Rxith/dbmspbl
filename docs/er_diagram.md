@@ -68,11 +68,23 @@ erDiagram
         varchar_40 harvest_code
         date harvested_on
     }
+    Seed_Bank {
+        int id PK
+        varchar_40 bank_code
+        varchar_120 name
+        varchar_120 operator_name
+    }
     Seed_Storage {
         int id PK
         int seed_variety_id FK
+        int seed_bank_id FK
         varchar_40 batch_number
-        varchar_120 storage_location
+    }
+    Seed_Quality_Test {
+        int id PK
+        int seed_storage_id FK
+        varchar_40 report_code
+        varchar_120 lab_name
     }
     Crop_Rotation {
         int id PK
@@ -98,6 +110,8 @@ erDiagram
     Cultivation_Record ||--o{ Pest_Management : cultivation_id
     Cultivation_Record ||--o{ Harvest_Record : cultivation_id
     Seed_Variety ||--o{ Seed_Storage : seed_variety_id
+    Seed_Bank o|--o{ Seed_Storage : seed_bank_id
+    Seed_Storage ||--o{ Seed_Quality_Test : seed_storage_id
     Farm ||--o{ Crop_Rotation : farm_id
     Indigenous_Crop o|--o{ Crop_Rotation : previous_crop_id
     Indigenous_Crop ||--o{ Crop_Rotation : current_crop_id
@@ -383,9 +397,37 @@ erDiagram
         varchar_120 destination
         text field_notes
     }
+    Seed_Bank {
+        int id PK
+        varchar_40 bank_code
+        varchar_120 name
+        varchar_120 operator_name
+        enum__community___research___government___farm___cooperative facility_type
+        date opened_on
+        enum__active___inactive___planned operational_status
+        varchar_180 address_line
+        varchar_100 village
+        varchar_100 district
+        varchar_100 state_name
+        varchar_10 postal_code
+        decimal_8_5 latitude
+        decimal_8_5 longitude
+        varchar_254 contact_email
+        varchar_30 contact_phone
+        decimal_12_3 rated_capacity_kg
+        varchar_120 storage_system
+        decimal_5_2 target_temperature_c
+        decimal_5_2 target_humidity_pct
+        boolean backup_power
+        date last_inspection_on
+        text access_policy
+        varchar_120 operating_hours
+        text emergency_plan
+    }
     Seed_Storage {
         int id PK
         int seed_variety_id FK
+        int seed_bank_id FK
         varchar_40 batch_number
         varchar_120 storage_location
         varchar_100 container
@@ -409,6 +451,34 @@ erDiagram
         text inspection_history
         date last_condition_check_on
         json quantity_history
+    }
+    Seed_Quality_Test {
+        int id PK
+        int seed_storage_id FK
+        varchar_40 report_code
+        varchar_120 lab_name
+        date sampled_on
+        date received_on
+        date test_started_on
+        date test_completed_on
+        date reported_on
+        decimal_9_3 sample_mass_g
+        smallint_unsigned seeds_examined
+        smallint_unsigned normal_seedlings
+        smallint_unsigned abnormal_seedlings
+        smallint_unsigned hard_seeds
+        smallint_unsigned dead_seeds
+        decimal_5_2 purity_pct
+        decimal_5_2 moisture_pct
+        varchar_120 germination_method
+        varchar_100 substrate
+        decimal_5_2 incubator_temperature_c
+        smallint_unsigned incubation_days
+        varchar_120 sampling_method
+        enum__pending___pass___fail___inconclusive result
+        text recommendations
+        boolean synthetic
+        text notes
     }
     Crop_Rotation {
         int id PK
@@ -475,6 +545,8 @@ erDiagram
     Cultivation_Record ||--o{ Pest_Management : cultivation_id
     Cultivation_Record ||--o{ Harvest_Record : cultivation_id
     Seed_Variety ||--o{ Seed_Storage : seed_variety_id
+    Seed_Bank o|--o{ Seed_Storage : seed_bank_id
+    Seed_Storage ||--o{ Seed_Quality_Test : seed_storage_id
     Farm ||--o{ Crop_Rotation : farm_id
     Indigenous_Crop o|--o{ Crop_Rotation : previous_crop_id
     Indigenous_Crop ||--o{ Crop_Rotation : current_crop_id

@@ -122,11 +122,19 @@ def seed():
                           documentation_date=date(2024, 2, 10), documentation_source=SYNTHETIC_NOTE, synthetic=True)
             varieties.append((variety, season, category))
 
+        banks = [
+            add("Seed_Bank", bank_code=f"DEMO-BANK-{i+1:02}", name=f"Demo seed bank {i+1}",
+                facility_type="community", district=district, state_name=state,
+                opened_on=date(2024, 1, 1), rated_capacity_kg=250,
+                storage_system="Shelved, sealed containers", access_policy=SYNTHETIC_NOTE)
+            for i, (district, state) in enumerate(PLACES)
+        ]
+        batches = []
         for i in range(60):
             variety, _, category = varieties[i % len(varieties)]
             quantity = rng.randint(2, 40)
-            add("Seed_Storage", seed_variety_id=variety, batch_number=f"DEMO-B{i+1:03}",
-                storage_location=f"Demo seed bank {i % 6 + 1}", container="Lidded container",
+            batch = add("Seed_Storage", seed_variety_id=variety, seed_bank_id=banks[i % len(banks)],
+                batch_number=f"DEMO-B{i+1:03}", storage_location=f"Rack {i // len(banks) + 1}", container="Lidded container",
                 initial_quantity=quantity + 2, current_quantity=quantity,
                 quantity_unit="count" if category == "Tuber" else "kg", low_stock_threshold=6,
                 stored_on=date(2025, 1, 1), expected_expiry_on=date(2030, 12, 31),
@@ -134,6 +142,20 @@ def seed():
                 germination_tested_on=date(2025, 4, 1), germination_pct=rng.randint(71, 95),
                 pest_inspected_on=date(2025, 4, 1), pest_findings="None observed (simulated)",
                 condition_notes=SYNTHETIC_NOTE, status="quarantined" if i % 11 == 10 else "available")
+
+            batches.append(batch)
+
+        for i in range(90):
+            sampled = date(2025, 7, 1) + timedelta(days=i)
+            germinated = 74 + i % 21
+            add("Seed_Quality_Test", seed_storage_id=batches[i % len(batches)], report_code=f"DEMO-Q{i+1:03}",
+                lab_name="Simulated seed testing lab", sampled_on=sampled,
+                received_on=sampled + timedelta(days=1), test_started_on=sampled + timedelta(days=1),
+                test_completed_on=sampled + timedelta(days=8), reported_on=sampled + timedelta(days=9),
+                seeds_examined=100, normal_seedlings=germinated, abnormal_seedlings=3,
+                dead_seeds=97-germinated, germination_method="Paper germination test",
+                substrate="Moistened paper", incubation_days=7,
+                result="pass" if germinated >= 80 else "fail", synthetic=True, notes=SYNTHETIC_NOTE)
 
         for i in range(100):
             farm = farms[i % len(farms)]

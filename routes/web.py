@@ -101,10 +101,20 @@ def detail(slug, record_id):
     row = lookup(slug, record_id)
     fields = schema_fields(module.table)
     related = []
+    seed_records = []
+    seed_records_slug = None
     if slug == "crops":
         related = query("SELECT id,name FROM Seed_Variety WHERE crop_id=%s ORDER BY name", (record_id,))
+    elif slug == "seed-banks":
+        seed_records = query("SELECT id, batch_number AS title FROM Seed_Storage WHERE seed_bank_id=%s ORDER BY batch_number",
+                             (record_id,))
+        seed_records_slug = "storage"
+    elif slug == "storage":
+        seed_records = query("""SELECT id, report_code AS title FROM Seed_Quality_Test
+                                WHERE seed_storage_id=%s ORDER BY sampled_on DESC, id DESC""", (record_id,))
+        seed_records_slug = "seed-quality"
     return render_template("detail.html", slug=slug, module=module, row=row, fields=fields,
-                           related=related, tables=TABLES)
+                           related=related, tables=TABLES, seed_records=seed_records, seed_records_slug=seed_records_slug)
 
 @web.route("/records/<slug>/new", methods=["GET", "POST"])
 @web.route("/records/<slug>/<int:record_id>/edit", methods=["GET", "POST"])

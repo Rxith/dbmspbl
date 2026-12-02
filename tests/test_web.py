@@ -69,3 +69,16 @@ def test_catalogue_filters_and_pagination(client):
     assert b"Finger millet" in response.data and b"Pearl millet" not in response.data
     response = client.get("/records/crops?page=2&slug=ignored")
     assert b"Page 2 of 3" in response.data
+
+def test_operator_can_follow_seed_bank_batch_and_lab_report(operator):
+    row = query("""SELECT b.id AS bank_id, s.id AS batch_id, q.id AS test_id
+                    FROM Seed_Bank b JOIN Seed_Storage s ON s.seed_bank_id=b.id
+                    JOIN Seed_Quality_Test q ON q.seed_storage_id=s.id LIMIT 1""")[0]
+    bank_url = f"/records/seed-banks/{row['bank_id']}"
+    batch_url = f"/records/storage/{row['batch_id']}"
+    test_url = f"/records/seed-quality/{row['test_id']}"
+    client = operator.application.test_client()
+    assert client.get(bank_url).status_code == client.get(test_url).status_code == 302
+    assert batch_url.encode() in operator.get(bank_url).data
+    assert test_url.encode() in operator.get(batch_url).data
+    assert batch_url.encode() in operator.get(test_url).data

@@ -22,6 +22,13 @@
 {% if related %}<section class="panel block"><h2>Related seed varieties</h2><ul>
 {% for variety in related %}<li><a href="{{ url_for('web.detail',slug='varieties',record_id=variety.id) }}">{{ variety.name }}</a></li>{% endfor %}
 </ul></section>{% endif %}
+{% if seed_records_slug %}
+<section class="panel block"><h2>{{ modules[seed_records_slug].title }}</h2>
+{% if seed_records %}<ul>
+{% for record in seed_records %}<li><a href="{{ url_for('web.detail', slug=seed_records_slug, record_id=record.id) }}">{{ record.title }}</a></li>{% endfor %}
+</ul>{% else %}<p>No linked records yet.</p>{% endif %}
+</section>
+{% endif %}
 {% if slug == 'storage' %}
 <section class="panel block"><h2>Stock management</h2>
 {% if row.current_quantity <= row.low_stock_threshold %}<p class="text-danger">At or below the low-stock threshold.</p>{% endif %}

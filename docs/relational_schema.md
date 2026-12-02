@@ -2,7 +2,7 @@
 
 Generated from `database/schema.sql` with `python -m database.schema_docs`.
 
-**13 tables and 329 attributes.** Unmarked optional columns default to NULL. All foreign keys default to RESTRICT. Measurement units appear in names or companion unit fields.
+**15 tables and 381 attributes.** Unmarked optional columns default to NULL. All foreign keys default to RESTRICT. Measurement units appear in names or companion unit fields.
 
 ## Farmer (26 attributes)
 
@@ -369,12 +369,47 @@ Table-level rules
 - `FOREIGN KEY (cultivation_id) REFERENCES Cultivation_Record(id)`
 - `CONSTRAINT ck_harvest_quantities CHECK (net_yield >= 0 AND gross_yield >= net_yield)`
 
-## Seed_Storage (25 attributes)
+## Seed_Bank (25 attributes)
+
+| Attribute | MySQL type | Constraints and default |
+| --- | --- | --- |
+| `id` | `INT` | `AUTO_INCREMENT PRIMARY KEY` |
+| `bank_code` | `VARCHAR(40)` | `NOT NULL UNIQUE` |
+| `name` | `VARCHAR(120)` | `NOT NULL` |
+| `operator_name` | `VARCHAR(120)` | `NULL` |
+| `facility_type` | `ENUM('community','research','government','farm','cooperative')` | `NOT NULL` |
+| `opened_on` | `DATE` | `NULL` |
+| `operational_status` | `ENUM('active','inactive','planned')` | `NOT NULL DEFAULT 'active'` |
+| `address_line` | `VARCHAR(180)` | `NULL` |
+| `village` | `VARCHAR(100)` | `NULL` |
+| `district` | `VARCHAR(100)` | `NOT NULL` |
+| `state_name` | `VARCHAR(100)` | `NOT NULL` |
+| `postal_code` | `VARCHAR(10)` | `NULL` |
+| `latitude` | `DECIMAL(8,5)` | `CHECK (latitude BETWEEN -90 AND 90)` |
+| `longitude` | `DECIMAL(8,5)` | `CHECK (longitude BETWEEN -180 AND 180)` |
+| `contact_email` | `VARCHAR(254)` | `NULL` |
+| `contact_phone` | `VARCHAR(30)` | `NULL` |
+| `rated_capacity_kg` | `DECIMAL(12,3)` | `CHECK (rated_capacity_kg > 0)` |
+| `storage_system` | `VARCHAR(120)` | `NULL` |
+| `target_temperature_c` | `DECIMAL(5,2)` | `NULL` |
+| `target_humidity_pct` | `DECIMAL(5,2)` | `CHECK (target_humidity_pct BETWEEN 0 AND 100)` |
+| `backup_power` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` |
+| `last_inspection_on` | `DATE` | `NULL` |
+| `access_policy` | `TEXT` | `NULL` |
+| `operating_hours` | `VARCHAR(120)` | `NULL` |
+| `emergency_plan` | `TEXT` | `NULL` |
+
+Table-level rules
+
+- `CHECK (last_inspection_on >= opened_on)`
+
+## Seed_Storage (26 attributes)
 
 | Attribute | MySQL type | Constraints and default |
 | --- | --- | --- |
 | `id` | `INT` | `AUTO_INCREMENT PRIMARY KEY` |
 | `seed_variety_id` | `INT` | `NOT NULL; FK → Seed_Variety(id)` |
+| `seed_bank_id` | `INT` | `NULL; FK → Seed_Bank(id)` |
 | `batch_number` | `VARCHAR(40)` | `NOT NULL UNIQUE` |
 | `storage_location` | `VARCHAR(120)` | `NOT NULL` |
 | `container` | `VARCHAR(100)` | `NULL` |
@@ -402,9 +437,49 @@ Table-level rules
 Table-level rules
 
 - `FOREIGN KEY (seed_variety_id) REFERENCES Seed_Variety(id)`
+- `FOREIGN KEY (seed_bank_id) REFERENCES Seed_Bank(id)`
 - `CONSTRAINT ck_stock_nonnegative CHECK (current_quantity >= 0)`
 - `CHECK (expected_expiry_on >= stored_on AND germination_tested_on >= stored_on)`
 - `CHECK (pest_inspected_on >= stored_on AND last_condition_check_on >= stored_on)`
+
+## Seed_Quality_Test (26 attributes)
+
+| Attribute | MySQL type | Constraints and default |
+| --- | --- | --- |
+| `id` | `INT` | `AUTO_INCREMENT PRIMARY KEY` |
+| `seed_storage_id` | `INT` | `NOT NULL; FK → Seed_Storage(id)` |
+| `report_code` | `VARCHAR(40)` | `NOT NULL UNIQUE` |
+| `lab_name` | `VARCHAR(120)` | `NOT NULL` |
+| `sampled_on` | `DATE` | `NOT NULL` |
+| `received_on` | `DATE` | `NULL` |
+| `test_started_on` | `DATE` | `NULL` |
+| `test_completed_on` | `DATE` | `NULL` |
+| `reported_on` | `DATE` | `NULL` |
+| `sample_mass_g` | `DECIMAL(9,3)` | `CHECK (sample_mass_g > 0)` |
+| `seeds_examined` | `SMALLINT UNSIGNED` | `CHECK (seeds_examined > 0)` |
+| `normal_seedlings` | `SMALLINT UNSIGNED` | `NULL` |
+| `abnormal_seedlings` | `SMALLINT UNSIGNED` | `NULL` |
+| `hard_seeds` | `SMALLINT UNSIGNED` | `NULL` |
+| `dead_seeds` | `SMALLINT UNSIGNED` | `NULL` |
+| `purity_pct` | `DECIMAL(5,2)` | `CHECK (purity_pct BETWEEN 0 AND 100)` |
+| `moisture_pct` | `DECIMAL(5,2)` | `CHECK (moisture_pct BETWEEN 0 AND 100)` |
+| `germination_method` | `VARCHAR(120)` | `NULL` |
+| `substrate` | `VARCHAR(100)` | `NULL` |
+| `incubator_temperature_c` | `DECIMAL(5,2)` | `NULL` |
+| `incubation_days` | `SMALLINT UNSIGNED` | `NULL` |
+| `sampling_method` | `VARCHAR(120)` | `NULL` |
+| `result` | `ENUM('pending','pass','fail','inconclusive')` | `NOT NULL DEFAULT 'pending'` |
+| `recommendations` | `TEXT` | `NULL` |
+| `synthetic` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` |
+| `notes` | `TEXT` | `NULL` |
+
+Table-level rules
+
+- `FOREIGN KEY (seed_storage_id) REFERENCES Seed_Storage(id)`
+- `CHECK (received_on >= sampled_on AND test_started_on >= sampled_on AND test_completed_on >= sampled_on AND reported_on >= sampled_on)`
+- `CHECK (test_started_on >= received_on AND test_completed_on >= test_started_on AND reported_on >= test_completed_on)`
+- `CHECK ((normal_seedlings IS NULL AND abnormal_seedlings IS NULL AND hard_seeds IS NULL AND dead_seeds IS NULL) OR seeds_examined IS NOT NULL)`
+- `CHECK (COALESCE(normal_seedlings,0) + COALESCE(abnormal_seedlings,0) + COALESCE(hard_seeds,0) + COALESCE(dead_seeds,0) <= seeds_examined)`
 
 ## Crop_Rotation (25 attributes)
 

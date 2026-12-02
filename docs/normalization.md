@@ -14,13 +14,15 @@ The schema models one fact type per table. Numeric IDs are surrogate primary key
 | Organic_Fertilizer | id, recipe_code | One documented preparation and application profile | Category permits many recipes with distinct ingredients, processes and rates. |
 | Pest_Management | id, observation_code | One sighting and its associated application or follow-up | Pest names permit distinct symptoms, severity and treatment in different contexts. This table records an episode. |
 | Harvest_Record | id, harvest_code | One harvest event and its measured outputs | Loss quantity is computed as gross minus net in the view. The store uses one unit per event. |
+| Seed_Bank | id, bank_code | One storage facility and its operating conditions | Facility attributes are recorded once. Batches reference the facility by key. |
+| Seed_Quality_Test | id, report_code | One lab report and the findings from its sample | A batch may have multiple lab reports. Counts and measurements describe the sampled material at the time of the test. |
 | Seed_Storage | id, batch_number | One batch, latest inspection and quantity journal | Low stock derives from quantity and threshold. Availability and sizing are queried separately from accession attributes. |
 | Crop_Rotation | id, plan_code | One planned rotation window | Crop sequence uses three named FK roles. Stages with more than three crop positions require a separate design. |
 | Traditional_Knowledge | id, entry_code | One documented practice statement and its permissions | Community attribution, custodian and consent describe this particular publication agreement. |
 
 ## 1NF
 
-Each record has a key and one value per scalar field. Ingredients, materials, and inspection notes are authored text. Individual items inside them are outside relational query scope. The deliberate exception is `Seed_Storage.quantity_history`, an ordered JSON journal holding multiple events in one column to keep an audit inside the 13-table limit. In the strict atomic-value interpretation this column is outside 1NF and the whole relation cannot be called strictly 3NF. The other storage columns form the 3NF operational batch relation. The smallest correction is a 14th table `Seed_Quantity_Audit(id, batch_id, changed_at_utc, account, before_quantity, after_quantity, unit)`, written by the trigger, with separate retention controls. Keep the journal limited to classroom-sized histories.
+Each record has a key and one value per scalar field. Ingredients, materials, and inspection notes are authored text. Individual items inside them are outside relational query scope. The deliberate exception is `Seed_Storage.quantity_history`, an ordered JSON journal holding multiple events in one column to preserve the existing stock-audit format. In the strict atomic-value interpretation this column is outside 1NF and the whole relation cannot be called strictly 3NF. The other storage columns form the 3NF operational batch relation. The smallest correction is a dedicated table `Seed_Quantity_Audit(id, batch_id, changed_at_utc, account, before_quantity, after_quantity, unit)`, written by the trigger, with separate retention controls. Keep the journal limited to classroom-sized histories.
 
 ## 2NF and 3NF
 
@@ -29,6 +31,8 @@ All candidate keys in the table above are single-column keys, so no partial-key 
 The scalar relations are in 3NF under these business rules. The `CHECK`-guarded alternatives ensure that a crop identified by a variety and a farm identified by a cultivation appear only through those relationships. The two branches can also be viewed as disjoint event subtypes.
 
 ## Relationship choices
+
+A seed bank can store many batches. A batch optionally references one bank and stores its location within that facility or a standalone location. Unassigned legacy batches retain the location they already recorded. Each lab report references one batch, which can have many lab reports. The batch's routine condition checks are separate observations from the dated lab reports.
 
 Farmer → Farm and Farm → Soil Record are one-to-many. Cultivation is an associative entity with its own attributes and identity. It supports repeat visits by a crop to a farm over time and thereby realizes the many-to-many Farm ↔ Crop relationship. The resolved crop is `COALESCE(crop_id, Seed_Variety.crop_id)` after the variety join. Each practice entry may carry one crop association and each crop may have many entries. Broader knowledge-to-crop tagging would require an additional associative table. Likewise, individual fertilizer ingredients and long crop sequences would need separate relations if they became independently queried entities.
 

@@ -12,7 +12,8 @@ EXPECTED_FKS = {
     "Irrigation_Record": {"farm_id": "Farm", "cultivation_id": "Cultivation_Record"},
     "Pest_Management": {"cultivation_id": "Cultivation_Record"},
     "Harvest_Record": {"cultivation_id": "Cultivation_Record"},
-    "Seed_Storage": {"seed_variety_id": "Seed_Variety"},
+    "Seed_Storage": {"seed_variety_id": "Seed_Variety", "seed_bank_id": "Seed_Bank"},
+    "Seed_Quality_Test": {"seed_storage_id": "Seed_Storage"},
     "Crop_Rotation": {"farm_id": "Farm", "previous_crop_id": "Indigenous_Crop",
                       "current_crop_id": "Indigenous_Crop", "next_crop_id": "Indigenous_Crop"},
     "Traditional_Knowledge": {"crop_id": "Indigenous_Crop"},
@@ -28,14 +29,14 @@ def validate():
     tables = query("""SELECT TABLE_NAME AS name FROM information_schema.TABLES
         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'""")
     actual = {canonical_name(row["name"]) for row in tables}
-    if len(actual) != 13 or actual != expected:
+    if len(actual) != 15 or actual != expected:
         raise ValueError(f"Missing tables: {expected - actual}. Unexpected tables: {actual - expected}.")
     columns = query("""SELECT TABLE_NAME AS name, COLUMN_NAME AS col, COLUMN_KEY AS key_type
         FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()""")
     for row in columns:
         row["name"] = canonical_name(row["name"])
     counts = Counter(row["name"] for row in columns if row["name"] in actual)
-    if sum(counts.values()) < 325 or any(counts[table] < 25 for table in actual):
+    if sum(counts.values()) < 375 or any(counts[table] < 25 for table in actual):
         raise ValueError(f"Attribute minimum not met: {counts}")
     primary_keys = {(row["name"], row["col"]) for row in columns
                     if row["key_type"] == "PRI" and row["name"] in actual}

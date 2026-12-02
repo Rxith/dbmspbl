@@ -28,7 +28,7 @@ The application reads schema metadata for CRUD fields and foreign-key selectors.
 
 ## ER model and SQL implementation
 
-The 13-table design includes master records, event records, inventory, and seasonal planning. Foreign keys enforce parent existence and prevent destructive deletion of referenced rows. Primary/unique keys cover farmer identification and crop name, and secondary indexes cover farm location and cultivation dates. InnoDB adds indexes to support the seed variety foreign keys. `EXPLAIN` in the demonstration shows the selected access path, which depends on data size and statistics.
+The 15-table design includes master records, event records, inventory, laboratory seed-quality reports, and seasonal planning. Each report references a seed batch. Batches may be assigned to a registered seed bank. Foreign keys enforce parent existence and prevent destructive deletion of referenced rows. Primary/unique keys cover farmer identification and crop name, and secondary indexes cover farm location and cultivation dates. InnoDB adds indexes to support the seed variety foreign keys. `EXPLAIN` in the demonstration shows the selected access path, which depends on data size and statistics.
 
 Views aggregate farmer cultivations, available seed by variant and unit, and harvests by harvest year, cultivation season, and unit. The trigger appends stock changes in the same transaction. CHECK constraints protect stock and harvest quantities for INSERT and UPDATE. The atomic seed deduction takes an InnoDB write lock and rechecks quantity after a competing update. A handler rolls back the change and audit if cultivation creation fails.
 

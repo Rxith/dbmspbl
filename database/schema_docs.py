@@ -5,10 +5,13 @@ import re
 ROOT = Path(__file__).resolve().parent.parent
 DOCUMENTS = ROOT / "docs"
 
-def definitions():
+def table_statements():
     sql = (ROOT / "database/schema.sql").read_text(encoding="utf-8")
     for match in re.finditer(r"CREATE TABLE (\w+) \(\n(.*?)\n\);", sql, re.S):
-        table, body = match.groups()
+        yield match[1], match[2], match[0]
+
+def definitions():
+    for table, body, _ in table_statements():
         columns, rules, foreign_keys = [], [], {}
         for raw in body.splitlines():
             line = raw.strip().removesuffix(",")
