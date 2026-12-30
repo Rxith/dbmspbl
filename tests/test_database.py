@@ -82,8 +82,8 @@ def allocate(batch_id, quantity, farm, code):
 def test_allocation_commit(batch):
     batch_id, farm, code = batch
     allocate(batch_id, "3", farm, code)
-    row = query("SELECT seed_quantity, seed_unit FROM Cultivation_Record WHERE cultivation_code=%s", (code,))[0]
-    assert row == {"seed_quantity": Decimal("3"), "seed_unit": "kg"}
+    row = query("SELECT seed_storage_id, seed_quantity, seed_unit FROM Cultivation_Record WHERE cultivation_code=%s", (code,))[0]
+    assert row == {"seed_storage_id": batch_id, "seed_quantity": Decimal("3"), "seed_unit": "kg"}
     assert stock(batch_id)["current_quantity"] == 7
 
 def test_allocation_rolls_back_insert_failure_and_audit(batch):

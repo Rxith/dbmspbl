@@ -1,6 +1,6 @@
 # KrishiParampara
 
-A Flask and MySQL 8.0 project for documenting traditional Indian agriculture and managing farms, crops, cultivation, harvests, and seed inventory. The project has 15 application tables and 381 attributes.
+A Flask and MySQL 8.0 project for documenting traditional Indian agriculture and managing farms, crops, cultivation, harvests, and seed inventory. The project has 15 application tables and 382 attributes.
 
 The public catalogue exposes crops, seed varieties, fertilizer entries, and public knowledge records. Operator sign-in unlocks the dashboard and editing. All demo farms, growers, accessions, measured values, and knowledge entries are fictional. Crop names are real, and catalogue classifications of region and season are illustrative.
 
@@ -44,11 +44,13 @@ The public catalogue exposes crops, seed varieties, fertilizer entries, and publ
 
 On later runs, start an existing stopped container with `docker start kp-mysql`, set the environment variables, and run Flask. Bootstrap and Chart.js are bundled locally. The installer and demo seeder each expect an empty database and refuse to overwrite existing data. MySQL DDL commits implicitly, so if installation fails partway, diagnose it and use a new empty database to try again.
 
-## Upgrade an existing 13-table database
+## Upgrade an existing 13- or 15-table database
 
-With the database credentials configured, run `python -m database.upgrade_seed_records` and restart Flask. The upgrade adds both tables and an optional seed-bank reference on existing seed batches. Batches keep their current location text and can be assigned to a bank in the operator interface. The database installer and full demo seeder are for fresh databases.
+Back up the database and stop Flask. With the database credentials configured, run `python -m database.upgrade_seed_records` and restart Flask. The repeatable upgrade installs the nullable cultivation batch reference and replaces allocate_seed. Historical links stay empty. For 13-table installations it also adds both seed tables and an optional seed-bank reference on existing seed batches. Batches keep their current location text and can be assigned to a bank in the operator interface. The database installer and full demo seeder are for fresh databases.
 
 ## Demonstration and tests
+
+On a fresh demo database, open harvest **DEMO-H002** to follow its batch and lab reports. From the dashboard open **Rotation conflicts**, **Irrigation usage** (choose Channel for a missing volume), and **Seed diversity**. In Traditional Knowledge, try publishing **DEMO-K009** to see validation, then publish and unpublish **DEMO-K018**. Older public entries appear to visitors only after review, attribution and consent are recorded.
 
 Open **Seed Banks** to manage facilities and find their batches. Open a batch to see its **Seed Quality Tests**, or create a dated lab report in that module. Germination counts describe that lab sample, and informal storage checks remain on the batch record. Open the dashboard, add or edit a record, filter the crop catalogue, and review the harvest report or download its CSV. To demonstrate a transaction, open **Seed Storage → Allocate seed**, pick an available batch, choose a sowing date within the batch's storage window, and submit a new cultivation code. The seed quantity and cultivation change together. Open the batch to inspect its quantity audit. To demonstrate rollback, reuse the same cultivation code and verify the quantity and audit are unchanged.
 

@@ -3,6 +3,7 @@
 {% block body %}
 <header class="page-header"><h1>{{ module.title }}</h1>
 {% if session.operator %}<div class="d-flex gap-2 flex-wrap">
+{% if slug == 'rotations' %}<a class="btn btn-outline-primary" href="{{ url_for('web.conflicts') }}">Check conflicts</a>{% endif %}
 {% if slug in ['storage','cultivation'] %}<a class="btn btn-outline-primary" href="{{ url_for('web.allocate') }}">Allocate seed</a>{% endif %}
 <a class="btn btn-primary" href="{{ url_for('web.edit', slug=slug) }}">Add record</a>
 </div>{% endif %}

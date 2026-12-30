@@ -8,7 +8,7 @@ EXPECTED_FKS = {
     "Farm": {"farmer_id": "Farmer"},
     "Seed_Variety": {"crop_id": "Indigenous_Crop"},
     "Soil_Record": {"farm_id": "Farm"},
-    "Cultivation_Record": {"farm_id": "Farm", "crop_id": "Indigenous_Crop", "seed_variety_id": "Seed_Variety"},
+    "Cultivation_Record": {"seed_storage_id": "Seed_Storage", "farm_id": "Farm", "crop_id": "Indigenous_Crop", "seed_variety_id": "Seed_Variety"},
     "Irrigation_Record": {"farm_id": "Farm", "cultivation_id": "Cultivation_Record"},
     "Pest_Management": {"cultivation_id": "Cultivation_Record"},
     "Harvest_Record": {"cultivation_id": "Cultivation_Record"},
@@ -35,6 +35,10 @@ def validate():
         FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()""")
     for row in columns:
         row["name"] = canonical_name(row["name"])
+    if not query("""SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()
+                    AND TABLE_NAME='Cultivation_Record' AND COLUMN_NAME='seed_storage_id'
+                    AND IS_NULLABLE='YES'"""):
+        raise ValueError("Expected a nullable seed batch reference")
     counts = Counter(row["name"] for row in columns if row["name"] in actual)
     if sum(counts.values()) < 375 or any(counts[table] < 25 for table in actual):
         raise ValueError(f"Attribute minimum not met: {counts}")

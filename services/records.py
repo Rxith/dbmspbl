@@ -34,6 +34,8 @@ def schema_fields(table):
 
 def editable_fields(table, updating=False):
     excluded = READ_ONLY | ({"current_quantity"} if table == "Seed_Storage" and updating else set())
+    if table == "Cultivation_Record":
+        excluded.add("seed_storage_id")
     fields = [field for field in schema_fields(table) if field["name"] not in excluded]
     for field in fields:
         if field["parent"]:

@@ -2,7 +2,7 @@
 
 Generated from `database/schema.sql` with `python -m database.schema_docs`.
 
-**15 tables and 381 attributes.** Unmarked optional columns default to NULL. All foreign keys default to RESTRICT. Measurement units appear in names or companion unit fields.
+**15 tables and 382 attributes.** Unmarked optional columns default to NULL. All foreign keys default to RESTRICT. Measurement units appear in names or companion unit fields.
 
 ## Farmer (26 attributes)
 
@@ -184,7 +184,80 @@ Table-level rules
 - `CHECK (nitrogen_mg_kg >= 0 AND phosphorus_mg_kg >= 0 AND potassium_mg_kg >= 0)`
 - `CHECK (zinc_mg_kg >= 0 AND iron_mg_kg >= 0 AND boron_mg_kg >= 0)`
 
-## Cultivation_Record (25 attributes)
+## Seed_Bank (25 attributes)
+
+| Attribute | MySQL type | Constraints and default |
+| --- | --- | --- |
+| `id` | `INT` | `AUTO_INCREMENT PRIMARY KEY` |
+| `bank_code` | `VARCHAR(40)` | `NOT NULL UNIQUE` |
+| `name` | `VARCHAR(120)` | `NOT NULL` |
+| `operator_name` | `VARCHAR(120)` | `NULL` |
+| `facility_type` | `ENUM('community','research','government','farm','cooperative')` | `NOT NULL` |
+| `opened_on` | `DATE` | `NULL` |
+| `operational_status` | `ENUM('active','inactive','planned')` | `NOT NULL DEFAULT 'active'` |
+| `address_line` | `VARCHAR(180)` | `NULL` |
+| `village` | `VARCHAR(100)` | `NULL` |
+| `district` | `VARCHAR(100)` | `NOT NULL` |
+| `state_name` | `VARCHAR(100)` | `NOT NULL` |
+| `postal_code` | `VARCHAR(10)` | `NULL` |
+| `latitude` | `DECIMAL(8,5)` | `CHECK (latitude BETWEEN -90 AND 90)` |
+| `longitude` | `DECIMAL(8,5)` | `CHECK (longitude BETWEEN -180 AND 180)` |
+| `contact_email` | `VARCHAR(254)` | `NULL` |
+| `contact_phone` | `VARCHAR(30)` | `NULL` |
+| `rated_capacity_kg` | `DECIMAL(12,3)` | `CHECK (rated_capacity_kg > 0)` |
+| `storage_system` | `VARCHAR(120)` | `NULL` |
+| `target_temperature_c` | `DECIMAL(5,2)` | `NULL` |
+| `target_humidity_pct` | `DECIMAL(5,2)` | `CHECK (target_humidity_pct BETWEEN 0 AND 100)` |
+| `backup_power` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` |
+| `last_inspection_on` | `DATE` | `NULL` |
+| `access_policy` | `TEXT` | `NULL` |
+| `operating_hours` | `VARCHAR(120)` | `NULL` |
+| `emergency_plan` | `TEXT` | `NULL` |
+
+Table-level rules
+
+- `CHECK (last_inspection_on >= opened_on)`
+
+## Seed_Storage (26 attributes)
+
+| Attribute | MySQL type | Constraints and default |
+| --- | --- | --- |
+| `id` | `INT` | `AUTO_INCREMENT PRIMARY KEY` |
+| `seed_variety_id` | `INT` | `NOT NULL; FK → Seed_Variety(id)` |
+| `seed_bank_id` | `INT` | `NULL; FK → Seed_Bank(id)` |
+| `batch_number` | `VARCHAR(40)` | `NOT NULL UNIQUE` |
+| `storage_location` | `VARCHAR(120)` | `NOT NULL` |
+| `container` | `VARCHAR(100)` | `NULL` |
+| `initial_quantity` | `DECIMAL(12,3)` | `NOT NULL CHECK (initial_quantity >= 0)` |
+| `current_quantity` | `DECIMAL(12,3)` | `NOT NULL` |
+| `quantity_unit` | `ENUM('kg','g','count')` | `NOT NULL` |
+| `low_stock_threshold` | `DECIMAL(12,3)` | `NOT NULL DEFAULT 0 CHECK (low_stock_threshold >= 0)` |
+| `stored_on` | `DATE` | `NOT NULL` |
+| `expected_expiry_on` | `DATE` | `NULL` |
+| `temperature_c` | `DECIMAL(5,2)` | `NULL` |
+| `humidity_pct` | `DECIMAL(5,2)` | `CHECK (humidity_pct BETWEEN 0 AND 100)` |
+| `moisture_pct` | `DECIMAL(5,2)` | `CHECK (moisture_pct BETWEEN 0 AND 100)` |
+| `germination_tested_on` | `DATE` | `NULL` |
+| `germination_pct` | `DECIMAL(5,2)` | `CHECK (germination_pct BETWEEN 0 AND 100)` |
+| `germination_sample_size` | `SMALLINT UNSIGNED` | `NULL` |
+| `pest_inspected_on` | `DATE` | `NULL` |
+| `pest_findings` | `TEXT` | `NULL` |
+| `preservation_technique` | `TEXT` | `NULL` |
+| `status` | `ENUM('available','quarantined','retired')` | `NOT NULL DEFAULT 'available'` |
+| `condition_notes` | `TEXT` | `NULL` |
+| `inspection_history` | `TEXT` | `NULL` |
+| `last_condition_check_on` | `DATE` | `NULL` |
+| `quantity_history` | `JSON` | `NOT NULL DEFAULT (JSON_ARRAY())` |
+
+Table-level rules
+
+- `FOREIGN KEY (seed_variety_id) REFERENCES Seed_Variety(id)`
+- `FOREIGN KEY (seed_bank_id) REFERENCES Seed_Bank(id)`
+- `CONSTRAINT ck_stock_nonnegative CHECK (current_quantity >= 0)`
+- `CHECK (expected_expiry_on >= stored_on AND germination_tested_on >= stored_on)`
+- `CHECK (pest_inspected_on >= stored_on AND last_condition_check_on >= stored_on)`
+
+## Cultivation_Record (26 attributes)
 
 | Attribute | MySQL type | Constraints and default |
 | --- | --- | --- |
@@ -192,6 +265,7 @@ Table-level rules
 | `farm_id` | `INT` | `NOT NULL; FK → Farm(id)` |
 | `crop_id` | `INT` | `NULL; FK → Indigenous_Crop(id)` |
 | `seed_variety_id` | `INT` | `NULL; FK → Seed_Variety(id)` |
+| `seed_storage_id` | `INT` | `NULL; FK → Seed_Storage(id)` |
 | `cultivation_code` | `VARCHAR(40)` | `NOT NULL UNIQUE` |
 | `sowing_date` | `DATE` | `NOT NULL` |
 | `season` | `ENUM('Kharif','Rabi','Zaid','Perennial')` | `NOT NULL` |
@@ -219,6 +293,7 @@ Table-level rules
 - `FOREIGN KEY (farm_id) REFERENCES Farm(id)`
 - `FOREIGN KEY (crop_id) REFERENCES Indigenous_Crop(id)`
 - `FOREIGN KEY (seed_variety_id) REFERENCES Seed_Variety(id)`
+- `FOREIGN KEY (seed_storage_id) REFERENCES Seed_Storage(id)`
 - `CHECK ((crop_id IS NULL) <> (seed_variety_id IS NULL))`
 - `CHECK ((seed_quantity IS NULL) = (seed_unit IS NULL))`
 - `CHECK (expected_harvest_date >= sowing_date)`
@@ -368,79 +443,6 @@ Table-level rules
 
 - `FOREIGN KEY (cultivation_id) REFERENCES Cultivation_Record(id)`
 - `CONSTRAINT ck_harvest_quantities CHECK (net_yield >= 0 AND gross_yield >= net_yield)`
-
-## Seed_Bank (25 attributes)
-
-| Attribute | MySQL type | Constraints and default |
-| --- | --- | --- |
-| `id` | `INT` | `AUTO_INCREMENT PRIMARY KEY` |
-| `bank_code` | `VARCHAR(40)` | `NOT NULL UNIQUE` |
-| `name` | `VARCHAR(120)` | `NOT NULL` |
-| `operator_name` | `VARCHAR(120)` | `NULL` |
-| `facility_type` | `ENUM('community','research','government','farm','cooperative')` | `NOT NULL` |
-| `opened_on` | `DATE` | `NULL` |
-| `operational_status` | `ENUM('active','inactive','planned')` | `NOT NULL DEFAULT 'active'` |
-| `address_line` | `VARCHAR(180)` | `NULL` |
-| `village` | `VARCHAR(100)` | `NULL` |
-| `district` | `VARCHAR(100)` | `NOT NULL` |
-| `state_name` | `VARCHAR(100)` | `NOT NULL` |
-| `postal_code` | `VARCHAR(10)` | `NULL` |
-| `latitude` | `DECIMAL(8,5)` | `CHECK (latitude BETWEEN -90 AND 90)` |
-| `longitude` | `DECIMAL(8,5)` | `CHECK (longitude BETWEEN -180 AND 180)` |
-| `contact_email` | `VARCHAR(254)` | `NULL` |
-| `contact_phone` | `VARCHAR(30)` | `NULL` |
-| `rated_capacity_kg` | `DECIMAL(12,3)` | `CHECK (rated_capacity_kg > 0)` |
-| `storage_system` | `VARCHAR(120)` | `NULL` |
-| `target_temperature_c` | `DECIMAL(5,2)` | `NULL` |
-| `target_humidity_pct` | `DECIMAL(5,2)` | `CHECK (target_humidity_pct BETWEEN 0 AND 100)` |
-| `backup_power` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` |
-| `last_inspection_on` | `DATE` | `NULL` |
-| `access_policy` | `TEXT` | `NULL` |
-| `operating_hours` | `VARCHAR(120)` | `NULL` |
-| `emergency_plan` | `TEXT` | `NULL` |
-
-Table-level rules
-
-- `CHECK (last_inspection_on >= opened_on)`
-
-## Seed_Storage (26 attributes)
-
-| Attribute | MySQL type | Constraints and default |
-| --- | --- | --- |
-| `id` | `INT` | `AUTO_INCREMENT PRIMARY KEY` |
-| `seed_variety_id` | `INT` | `NOT NULL; FK → Seed_Variety(id)` |
-| `seed_bank_id` | `INT` | `NULL; FK → Seed_Bank(id)` |
-| `batch_number` | `VARCHAR(40)` | `NOT NULL UNIQUE` |
-| `storage_location` | `VARCHAR(120)` | `NOT NULL` |
-| `container` | `VARCHAR(100)` | `NULL` |
-| `initial_quantity` | `DECIMAL(12,3)` | `NOT NULL CHECK (initial_quantity >= 0)` |
-| `current_quantity` | `DECIMAL(12,3)` | `NOT NULL` |
-| `quantity_unit` | `ENUM('kg','g','count')` | `NOT NULL` |
-| `low_stock_threshold` | `DECIMAL(12,3)` | `NOT NULL DEFAULT 0 CHECK (low_stock_threshold >= 0)` |
-| `stored_on` | `DATE` | `NOT NULL` |
-| `expected_expiry_on` | `DATE` | `NULL` |
-| `temperature_c` | `DECIMAL(5,2)` | `NULL` |
-| `humidity_pct` | `DECIMAL(5,2)` | `CHECK (humidity_pct BETWEEN 0 AND 100)` |
-| `moisture_pct` | `DECIMAL(5,2)` | `CHECK (moisture_pct BETWEEN 0 AND 100)` |
-| `germination_tested_on` | `DATE` | `NULL` |
-| `germination_pct` | `DECIMAL(5,2)` | `CHECK (germination_pct BETWEEN 0 AND 100)` |
-| `germination_sample_size` | `SMALLINT UNSIGNED` | `NULL` |
-| `pest_inspected_on` | `DATE` | `NULL` |
-| `pest_findings` | `TEXT` | `NULL` |
-| `preservation_technique` | `TEXT` | `NULL` |
-| `status` | `ENUM('available','quarantined','retired')` | `NOT NULL DEFAULT 'available'` |
-| `condition_notes` | `TEXT` | `NULL` |
-| `inspection_history` | `TEXT` | `NULL` |
-| `last_condition_check_on` | `DATE` | `NULL` |
-| `quantity_history` | `JSON` | `NOT NULL DEFAULT (JSON_ARRAY())` |
-
-Table-level rules
-
-- `FOREIGN KEY (seed_variety_id) REFERENCES Seed_Variety(id)`
-- `FOREIGN KEY (seed_bank_id) REFERENCES Seed_Bank(id)`
-- `CONSTRAINT ck_stock_nonnegative CHECK (current_quantity >= 0)`
-- `CHECK (expected_expiry_on >= stored_on AND germination_tested_on >= stored_on)`
-- `CHECK (pest_inspected_on >= stored_on AND last_condition_check_on >= stored_on)`
 
 ## Seed_Quality_Test (26 attributes)
 

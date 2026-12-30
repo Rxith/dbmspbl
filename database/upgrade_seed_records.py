@@ -1,4 +1,6 @@
-"""Add the seed bank and laboratory tables to an existing 13-table database."""
+"""Upgrade 13- or 15-table databases for seed records and batch traceability."""
+from pathlib import Path
+
 from database.schema_docs import table_statements
 from database.validate_schema import validate
 from models.db import connection
@@ -26,7 +28,17 @@ def upgrade():
                               ADD FOREIGN KEY (seed_bank_id) REFERENCES Seed_Bank(id)""")
         if "seed_quality_test" not in existing:
             cursor.execute(statements["Seed_Quality_Test"])
+        cursor.execute("SHOW COLUMNS FROM Cultivation_Record WHERE Field='seed_storage_id'")
+        if cursor.fetchone() is None:
+            cursor.execute("""ALTER TABLE Cultivation_Record ADD COLUMN seed_storage_id INT AFTER seed_variety_id,
+                              ADD FOREIGN KEY (seed_storage_id) REFERENCES Seed_Storage(id)""")
         validate()
+        sql = Path(__file__).with_name("transactions.sql").read_text(encoding="utf-8")
+        cursor.execute("DROP PROCEDURE IF EXISTS allocate_seed")
+        cursor.execute(sql)
+        while cursor.nextset():
+            if cursor.with_rows:
+                cursor.fetchall()
 
 if __name__ == "__main__":
     upgrade()

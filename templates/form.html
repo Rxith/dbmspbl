@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% from 'macros.html' import token with context %}
 {% block body %}
+{% include 'rotation_warnings.html' %}
 <a class="back" href="{{ url_for('web.records',slug=slug) }}">← {{ module.title }}</a>
 <h1>{{ 'Edit' if record_id else 'Add' }} record</h1>
 {% if slug == 'cultivation' %}<p>Choose a crop or a seed variety. A selected variety already identifies its crop.</p>{% endif %}

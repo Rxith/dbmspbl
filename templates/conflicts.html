@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% block body %}
+<a href="{{ url_for('web.records',slug='rotations') }}">← Crop Rotation</a>
+<header class="page-header"><h1>Rotation conflicts</h1></header>
+{% include 'rotation_warnings.html' %}
+{% if not conflicts %}<p>No overlapping planned or active rotations.</p>{% endif %}
+{% endblock %}

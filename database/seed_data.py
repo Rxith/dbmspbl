@@ -133,7 +133,7 @@ def seed():
         for i in range(60):
             variety, _, category = varieties[i % len(varieties)]
             quantity = rng.randint(2, 40)
-            batch = add("Seed_Storage", seed_variety_id=variety, seed_bank_id=banks[i % len(banks)],
+            batch = add("Seed_Storage", seed_variety_id=variety, seed_bank_id=None if i == 59 else banks[(i + i // 50) % len(banks)],
                 batch_number=f"DEMO-B{i+1:03}", storage_location=f"Rack {i // len(banks) + 1}", container="Lidded container",
                 initial_quantity=quantity + 2, current_quantity=quantity,
                 quantity_unit="count" if category == "Tuber" else "kg", low_stock_threshold=6,
@@ -171,6 +171,7 @@ def seed():
             count_unit = category == "Tuber"
             code = f"DEMO-C{i+1:03}"
             cultivation = add("Cultivation_Record", farm_id=farm, seed_variety_id=variety, cultivation_code=code,
+                              seed_storage_id=batches[i] if i < 50 and sowing.year == 2025 and i % 11 != 10 else None,
                               sowing_date=sowing, season=season, seed_quantity=rng.randint(2, 8),
                               seed_unit="count" if count_unit else "kg", area_ha=Decimal(rng.randint(5, 17))/10,
                               sowing_method="Direct planting", growth_stage="Harvested", stage_observed_on=harvest,
@@ -202,8 +203,13 @@ def seed():
             if i < 50:
                 add("Crop_Rotation", farm_id=farm, previous_crop_id=crops[(i+3) % 40][0],
                     current_crop_id=crops[i % 40][0], next_crop_id=crops[(i+11) % 40][0],
-                    plan_code=f"DEMO-R{i+1:03}", start_date=sowing, end_date=harvest, season=season,
+                    plot_label="East", plan_code=f"DEMO-R{i+1:03}", start_date=sowing, end_date=harvest, season=season,
                     objective=("Diversify crop families", "Maintain soil cover")[i % 2], planned_area_ha=1)
+
+        add("Crop_Rotation", farm_id=farms[0], current_crop_id=crops[1][0], plot_label="east",
+            plan_code="DEMO-OVERLAP", start_date=date(2024, 1, 1), season="Kharif", status="active")
+        add("Irrigation_Record", farm_id=farms[0], event_code="DEMO-DIRECT",
+            irrigated_on=date(2025, 6, 1), method="Channel")
 
         for i in range(30):
             topic = FERTILIZERS[i % len(FERTILIZERS)]
@@ -221,6 +227,9 @@ def seed():
                 origin_region=region, description=f"Example catalogue entry for documenting {topic.lower()}.",
                 procedure_notes="Example recording workflow: note the material, timing and reason for each step.",
                 seasonal_relevance=season, documented_on=date(2025, 1, 1), limitations=SYNTHETIC_NOTE,
+                community_attribution=f"Fictional grower circle {i+1}",
+                verification_status="unverified" if i == 8 else "community reviewed",
+                consent_basis=None if i == 8 else "Simulated consent for classroom publication",
                 access_level="restricted" if i % 9 == 8 else "public", synthetic=True)
 
 if __name__ == "__main__":
