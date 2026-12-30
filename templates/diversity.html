@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% macro quantities(totals) %}
+{% for unit, amount in totals.items() %}{{ amount }} {{ unit }}{% if not loop.last %} · {% endif %}{% else %}—{% endfor %}
+{% endmacro %}
+{% block body %}
+<a href="{{ url_for('web.dashboard_page') }}">← Dashboard</a>
+<header class="page-header"><div><h1>Seed diversity</h1>
+<p>Available, unexpired batches with stock on hand.</p></div>
+<a class="btn btn-outline-primary" href="{{ url_for('web.seed_diversity',single=0 if single else 1) }}">{{ 'Show all varieties' if single else 'Only one bank' }}</a></header>
+<div class="panel table-responsive"><table class="table">
+<thead><tr><th>Crop</th><th>Variety</th><th>Distinct banks</th><th>Stock at banks</th><th>Unassigned batches</th><th>Unassigned stock</th></tr></thead>
+<tbody>{% for row in rows %}
+<tr><td>{{ row.crop }}</td><td>{% if row.id %}<a href="{{ url_for('web.detail',slug='varieties',record_id=row.id) }}">{{ row.name }}</a>{% else %}No variety recorded{% endif %}</td>
+<td>{{ row.banks|length }}</td><td>{{ quantities(row.assigned) }}</td><td>{{ row.unassigned_count }}</td><td>{{ quantities(row.unassigned) }}</td></tr>
+{% else %}<tr><td colspan="6">No matching varieties.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

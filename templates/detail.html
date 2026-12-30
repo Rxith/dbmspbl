@@ -6,11 +6,30 @@
 {% if row.synthetic or (row[module.fields[0]] is string and row[module.fields[0]].startswith('DEMO-')) %}<p>Synthetic demonstration record</p>{% endif %}
 </div>
 {% if session.operator %}<div class="d-flex gap-2">
+{% if slug == 'knowledge' %}
+<form method="post" action="{{ url_for('web.publication',record_id=row.id) }}">{{ token() }}
+{% set published = row.access_level == 'public' %}
+<button class="btn btn-outline-primary" name="access_level" value="{{ 'restricted' if published else 'public' }}">{{ 'Unpublish' if published else 'Publish' }}</button>
+</form>{% endif %}
 <a class="btn btn-primary" href="{{ url_for('web.edit', slug=slug, record_id=row.id) }}">Edit</a>
 <form method="post" data-confirm="Delete this record?" action="{{ url_for('web.delete', slug=slug, record_id=row.id) }}">{{ token() }}<button class="btn btn-outline-danger">Delete</button></form>
 </div>{% endif %}</header>
+{% if slug in ['cultivation','harvests'] %}
+<section class="panel block"><h2>Seed origin</h2>
+{% if trace %}
+<a href="{{ url_for('web.detail',slug='storage',record_id=trace.id) }}">{{ trace.batch_number }}</a> ·
+{% if trace.bank_id %}<a href="{{ url_for('web.detail',slug='seed-banks',record_id=trace.bank_id) }}">{{ trace.bank }}</a>
+{% else %}Unassigned bank{% endif %}
+{% else %}Batch not recorded{% endif %}
+</section>
+{% elif slug == 'storage' %}
+<section class="panel block"><h2>Linked cultivations</h2>
+{% for item in cultivations %}<a class="d-block" href="{{ url_for('web.detail',slug='cultivation',record_id=item.id) }}">{{ item.cultivation_code }}</a>
+{% else %}No linked cultivations.{% endfor %}</section>
+{% endif %}
+{% include 'rotation_warnings.html' %}
 <dl class="panel detail-grid">
-{% for field in fields if field.name != 'quantity_history' and row[field.name] is not none %}
+{% for field in fields if field.name != 'quantity_history' and (field.name != 'seed_storage_id' or slug == 'seed-quality') and row[field.name] is not none %}
 <div><dt>{{ field.name|label }}</dt><dd>
 {% if field.parent %}{% set parent_slug, parent = tables[field.parent] %}
 {% if parent.public or session.operator %}<a href="{{ url_for('web.detail',slug=parent_slug,record_id=row[field.name]) }}">{{ parent.title }} #{{ row[field.name] }}</a>

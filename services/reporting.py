@@ -59,3 +59,43 @@ def call(procedure, args):
             if not cursor.nextset():
                 break
         return rows
+
+
+def irrigation_usage(farm_id, start, end, method):
+    criteria = []
+    params = []
+    for condition, value in (("f.id=%s", farm_id), ("i.irrigated_on >= %s", start),
+                             ("i.irrigated_on <= %s", end), ("i.method=%s", method)):
+        if value is not None:
+            criteria.append(condition)
+            params.append(value)
+    where = " AND ".join(criteria) or "1=1"
+    return query(f"""SELECT f.name, f.farm_code, i.method, SUM(i.quantity_l) AS liters,
+                     COUNT(i.quantity_l) AS measured, COUNT(*)-COUNT(i.quantity_l) AS missing
+              FROM Irrigation_Record i LEFT JOIN Cultivation_Record c ON c.id=i.cultivation_id
+              JOIN Farm f ON f.id=COALESCE(i.farm_id,c.farm_id)
+              WHERE {where} GROUP BY f.id, i.method ORDER BY f.name, i.method""", tuple(params))
+
+
+def diversity(single=False):
+    rows = query("""SELECT c.common_name, v.id, v.name, s.seed_bank_id, s.quantity_unit,
+                           SUM(s.current_quantity) AS quantity, COUNT(s.id) AS batches
+                    FROM Indigenous_Crop c LEFT JOIN Seed_Variety v ON v.crop_id=c.id
+                    LEFT JOIN Seed_Storage s ON s.seed_variety_id=v.id AND s.status='available'
+                        AND s.current_quantity>0 AND (s.expected_expiry_on IS NULL OR s.expected_expiry_on>=CURRENT_DATE)
+                    GROUP BY c.id,v.id,s.seed_bank_id,s.quantity_unit ORDER BY c.common_name,v.name,s.quantity_unit""")
+    varieties = {}
+    for row in rows:
+        key = (row["common_name"], row["id"])
+        item = varieties.setdefault(key, dict(crop=row["common_name"], name=row["name"], id=row["id"],
+                                              banks=set(), assigned={}, unassigned={}, unassigned_count=0))
+        if row["batches"]:
+            if row["seed_bank_id"] is None:
+                item["unassigned_count"] += row["batches"]
+                totals = item["unassigned"]
+            else:
+                item["banks"].add(row["seed_bank_id"])
+                totals = item["assigned"]
+            unit = row["quantity_unit"]
+            totals[unit] = totals.get(unit, 0) + row["quantity"]
+    return [item for item in varieties.values() if not single or len(item["banks"]) == 1]

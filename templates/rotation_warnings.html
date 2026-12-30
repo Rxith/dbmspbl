@@ -1,0 +1,8 @@
+{% for pair in conflicts %}
+<div class="alert alert-warning" role="alert">
+{{ pair.farm }} · {{ pair.plot_label }} ·
+<a href="{{ url_for('web.detail',slug='rotations',record_id=pair.id) }}">{{ pair.plan_code }}</a>
+overlaps <a href="{{ url_for('web.detail',slug='rotations',record_id=pair.other_id) }}">{{ pair.other_code }}</a>
+from {{ pair.overlap_start }}.
+</div>
+{% endfor %}

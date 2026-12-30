@@ -9,9 +9,9 @@ from flask import (Blueprint, Response, abort, current_app, flash, redirect,
 from mysql.connector import Error
 
 from models.catalog import MODULES, identifier
-from models.db import execute, query
+from models.db import connection, execute, query
 from services.records import TABLES, editable_fields, friendly_error, parse_values, schema_fields
-from services.reporting import DEMONSTRATIONS, call, dashboard
+from services.reporting import DEMONSTRATIONS, call, dashboard, diversity, irrigation_usage
 
 web = Blueprint("web", __name__)
 
@@ -23,9 +23,22 @@ def operator_only():
 def module_for(slug):
     return MODULES.get(slug) or abort(404)
 
+PUBLIC_KNOWLEDGE = MODULES["knowledge"].fields + (
+    "description", "community_attribution", "reuse_terms", "limitations", "seasonal_relevance", "crop_id",
+)
+
+
+def publication_error(data):
+    if data.get("verification_status") not in ("source reviewed", "community reviewed") or not all(
+        (data.get(key) or "").strip() for key in ("community_attribution", "consent_basis")
+    ):
+        return "Publishing requires review, community attribution and documented consent."
+
+
 def public_guard(slug):
     if slug == "knowledge" and not session.get("operator"):
-        return "access_level = 'public'"
+        return """access_level='public' AND verification_status IN ('source reviewed','community reviewed')
+                  AND community_attribution REGEXP '[^[:space:]]' AND consent_basis REGEXP '[^[:space:]]'"""
     return "1=1"
 
 def lookup(slug, record_id):
@@ -54,6 +67,28 @@ def logout():
     session.clear()
     return redirect(url_for("web.home"))
 
+def rotation_conflicts(record_id=None):
+    # An individual plan can be on either side. For the full list show each pair once.
+    pair = "a.id=%s AND a.id<>b.id" if record_id else "a.id<b.id"
+    return query(f"""SELECT f.name AS farm, a.plot_label, a.id, a.plan_code,
+                     b.id AS other_id, b.plan_code AS other_code,
+                     GREATEST(a.start_date,b.start_date) AS overlap_start
+              FROM Crop_Rotation a JOIN Crop_Rotation b ON a.farm_id=b.farm_id
+              JOIN Farm f ON f.id=a.farm_id
+              WHERE {pair} AND a.status IN ('planned','active') AND b.status IN ('planned','active')
+                AND TRIM(a.plot_label)<>'' AND LOWER(TRIM(a.plot_label))=LOWER(TRIM(b.plot_label))
+                AND (a.end_date IS NULL OR b.start_date<=a.end_date)
+                AND (b.end_date IS NULL OR a.start_date<=b.end_date)
+              ORDER BY overlap_start, a.id, b.id""", (record_id,) if record_id else ())
+
+
+@web.get("/rotations/conflicts")
+def conflicts():
+    if (response := operator_only()) is not None:
+        return response
+    return render_template("conflicts.html", conflicts=rotation_conflicts())
+
+
 @web.get("/dashboard")
 def dashboard_page():
     if (response := operator_only()) is not None:
@@ -71,10 +106,11 @@ def records(slug):
     where = [guard]
     args = []
     search = request.args.get("q", "").strip()[:120]
+    search_fields = PUBLIC_KNOWLEDGE if slug == "knowledge" and not session.get("operator") else module.fields
     if search:
-        where.append("(" + " OR ".join(f"CAST({identifier(field)} AS CHAR) LIKE %s ESCAPE '!'" for field in module.fields) + ")")
+        where.append("(" + " OR ".join(f"CAST({identifier(field)} AS CHAR) LIKE %s ESCAPE '!'" for field in search_fields) + ")")
         pattern = "%" + search.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
-        args.extend([pattern] * len(module.fields))
+        args.extend([pattern] * len(search_fields))
     filters = {}
     for field in module.filters:
         column = identifier(field)
@@ -100,21 +136,35 @@ def detail(slug, record_id):
         return response
     row = lookup(slug, record_id)
     fields = schema_fields(module.table)
+    if slug == "knowledge" and not session.get("operator"):
+        fields = [field for field in fields if field["name"] in PUBLIC_KNOWLEDGE]
     related = []
     seed_records = []
     seed_records_slug = None
+    trace = None
+    cultivations = []
+    if slug in ("cultivation", "harvests"):
+        cultivation_id = row["id"] if slug == "cultivation" else row["cultivation_id"]
+        trace = query("""SELECT s.id, s.batch_number, b.id AS bank_id, b.name AS bank
+                         FROM Cultivation_Record c JOIN Seed_Storage s ON s.id=c.seed_storage_id
+                         LEFT JOIN Seed_Bank b ON b.id=s.seed_bank_id WHERE c.id=%s""", (cultivation_id,))
+        trace = trace[0] if trace else None
     if slug == "crops":
         related = query("SELECT id,name FROM Seed_Variety WHERE crop_id=%s ORDER BY name", (record_id,))
     elif slug == "seed-banks":
         seed_records = query("SELECT id, batch_number AS title FROM Seed_Storage WHERE seed_bank_id=%s ORDER BY batch_number",
                              (record_id,))
         seed_records_slug = "storage"
-    elif slug == "storage":
+    if slug == "storage":
+        cultivations = query("""SELECT id, cultivation_code FROM Cultivation_Record
+                                WHERE seed_storage_id=%s ORDER BY sowing_date DESC""", (record_id,))
+    if slug == "storage" or trace:
         seed_records = query("""SELECT id, report_code AS title FROM Seed_Quality_Test
-                                WHERE seed_storage_id=%s ORDER BY sampled_on DESC, id DESC""", (record_id,))
+                                WHERE seed_storage_id=%s ORDER BY sampled_on DESC, id DESC""", (trace["id"] if trace else record_id,))
         seed_records_slug = "seed-quality"
     return render_template("detail.html", slug=slug, module=module, row=row, fields=fields,
-                           related=related, tables=TABLES, seed_records=seed_records, seed_records_slug=seed_records_slug)
+                           related=related, trace=trace, cultivations=cultivations,
+                           conflicts=rotation_conflicts(record_id) if slug == "rotations" else [], tables=TABLES, seed_records=seed_records, seed_records_slug=seed_records_slug)
 
 @web.route("/records/<slug>/new", methods=["GET", "POST"])
 @web.route("/records/<slug>/<int:record_id>/edit", methods=["GET", "POST"])
@@ -139,6 +189,12 @@ def edit(slug, record_id=None):
                 if field["default_value"] is not None:
                     values.setdefault(field["name"], field["default_value"])
         data, errors = parse_values(fields, values)
+        if slug == "knowledge" and data.get("access_level") == "public":
+            if error := publication_error(data):
+                errors.append(error)
+        if slug == "cultivation" and row.get("seed_storage_id"):
+            if any(data.get(key) != row[key] for key in ("seed_variety_id", "seed_quantity", "seed_unit")):
+                errors.append("The allocated variety, quantity and unit must match the original allocation.")
         if not errors:
             table = identifier(module.table)
             try:
@@ -154,7 +210,26 @@ def edit(slug, record_id=None):
             except Error as error:
                 errors.append(friendly_error(error))
     return render_template("form.html", slug=slug, module=module, record_id=record_id,
-                           values=values, fields=fields, errors=errors), 422 if errors else 200
+                           values=values, fields=fields, errors=errors,
+                           conflicts=rotation_conflicts(record_id) if slug == "rotations" and record_id else []), 422 if errors else 200
+
+@web.post("/records/knowledge/<int:record_id>/publication")
+def publication(record_id):
+    if (response := operator_only()) is not None:
+        return response
+    level = request.form.get("access_level")
+    if level not in ("public", "restricted"):
+        abort(400)
+    with connection() as db, db.cursor(dictionary=True) as cursor:
+        cursor.execute("SELECT * FROM Traditional_Knowledge WHERE id=%s FOR UPDATE", (record_id,))
+        row = cursor.fetchone() or abort(404)
+        if level == "public" and (error := publication_error(row)):
+            flash(error, "warning")
+        else:
+            cursor.execute("UPDATE Traditional_Knowledge SET access_level=%s WHERE id=%s", (level, record_id))
+            flash("Published." if level == "public" else "Unpublished.", "success")
+    return redirect(url_for("web.detail", slug="knowledge", record_id=record_id))
+
 
 @web.post("/records/<slug>/<int:record_id>/delete")
 def delete(slug, record_id):
@@ -252,3 +327,29 @@ def demo():
         sql = "CALL farmer_cultivations(?)"
     return render_template("demo.html", rows=rows, sql=sql, selected=selected,
                            examples=DEMONSTRATIONS, farmers=farmers, farmer_id=farmer_id)
+
+
+@web.get("/reports/irrigation")
+def irrigation_report():
+    if (response := operator_only()) is not None:
+        return response
+    args = request.args
+    try:
+        farm = int(args["farm"]) if args.get("farm") else None
+        start = date.fromisoformat(args["start"]) if args.get("start") else None
+        end = date.fromisoformat(args["end"]) if args.get("end") else None
+    except ValueError:
+        abort(400)
+    if start and end and start > end:
+        abort(400, "Choose a start date on or before the end date.")
+    return render_template("irrigation.html", rows=irrigation_usage(farm, start, end, args.get("method") or None),
+                           farms=query("SELECT id,name,farm_code FROM Farm ORDER BY name"),
+                           methods=query("SELECT DISTINCT method FROM Irrigation_Record ORDER BY method"))
+
+
+@web.get("/dashboard/diversity")
+def seed_diversity():
+    if (response := operator_only()) is not None:
+        return response
+    single = request.args.get("single") == "1"
+    return render_template("diversity.html", rows=diversity(single), single=single)

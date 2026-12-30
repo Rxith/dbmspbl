@@ -2,6 +2,11 @@
 {% block title %}Dashboard · KrishiParampara{% endblock %}
 {% block body %}
 <header class="page-header"><div><h1>Dashboard</h1><p>Farm activity, harvests and seed conservation at a glance.</p></div><a class="btn btn-primary" href="{{ url_for('web.allocate') }}">Allocate seed</a></header>
+<nav class="d-flex flex-wrap gap-3 mb-3" aria-label="Operator tools">
+<a href="{{ url_for('web.conflicts') }}">Rotation conflicts</a>
+<a href="{{ url_for('web.irrigation_report') }}">Irrigation usage</a>
+<a href="{{ url_for('web.seed_diversity') }}">Seed diversity</a>
+</nav>
 <div class="metric-grid">
 {% for name, key in [('Farmers','farmers'),('Farms','farms'),('Indigenous crops','crops'),('Seed varieties','varieties'),('Active cultivations','active'),('Available seed batches','seed_batches'),('Practices documented','practices')] %}
 <div class="panel metric"><span>{{ name }}</span><strong>{{ stats[key] }}</strong></div>

@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block body %}
+<a href="{{ url_for('web.dashboard_page') }}">← Dashboard</a>
+<header class="page-header"><h1>Irrigation usage</h1></header>
+<div class="panel">
+<form class="filter-bar">
+<label>Farm<select name="farm" class="form-select"><option value="">All farms</option>
+{% for farm in farms %}<option value="{{ farm.id }}" {% if request.args.farm == farm.id|string %}selected{% endif %}>{{ farm.name }} · {{ farm.farm_code }}</option>{% endfor %}
+</select></label>
+{% for key, title in [('start','From'),('end','Through')] %}
+<label>{{ title }}<input type="date" class="form-control" name="{{ key }}" value="{{ request.args.get(key,'') }}"></label>
+{% endfor %}
+<label>Method<select name="method" class="form-select"><option value="">All methods</option>
+{% for item in methods %}<option {% if request.args.method == item.method %}selected{% endif %}>{{ item.method }}</option>{% endfor %}
+</select></label>
+<button class="btn btn-primary">Apply</button>
+<a href="{{ url_for('web.irrigation_report') }}">Clear</a>
+</form>
+<div class="table-responsive"><table class="table">
+<thead><tr><th>Farm</th><th>Method</th><th>Measured liters</th><th>Measured events</th><th>Missing volume</th></tr></thead>
+<tbody>{% for row in rows %}
+<tr><td>{{ row.name }} · {{ row.farm_code }}</td><td>{{ row.method }}</td>
+<td>{{ row.liters if row.liters is not none else 'Unavailable' }}</td><td>{{ row.measured }}</td><td>{{ row.missing }}</td></tr>
+{% else %}<tr><td colspan="5">No matching events.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

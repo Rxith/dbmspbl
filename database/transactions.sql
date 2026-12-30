@@ -23,8 +23,8 @@ BEGIN
    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Batch is unavailable, expired, or has insufficient seed';
  END IF;
  INSERT INTO Cultivation_Record
-   (farm_id, seed_variety_id, cultivation_code, sowing_date, season, seed_quantity, seed_unit, area_ha)
- SELECT p_farm_id, seed_variety_id, p_code, p_sowing_date, p_season, p_quantity, quantity_unit, p_area_ha
+   (farm_id, seed_variety_id, seed_storage_id, cultivation_code, sowing_date, season, seed_quantity, seed_unit, area_ha)
+ SELECT p_farm_id, seed_variety_id, id, p_code, p_sowing_date, p_season, p_quantity, quantity_unit, p_area_ha
  FROM Seed_Storage WHERE id = p_batch_id;
  COMMIT;
 END$$
